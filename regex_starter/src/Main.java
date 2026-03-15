@@ -26,13 +26,10 @@ public class Main{
 		/* machine your buildNFA method produced */
 		//p("Machine: " + nfa);
 
-		/* Read in the number of strings */
 		int n = in.nextInt();
 
 		for(int i=0; i<n; i++){
 			String input = in.next();
-
-			/* See if the NFA accepts it! */
 			if(nfa.acceptsString(input)) p("YES");
 			else p("NO");
 		}
@@ -45,63 +42,87 @@ public class Main{
 	 * Psuedo-code is provided for your convenience
 	 */
 	public static NFA buildNFA(String exp){
+		if (exp.isEmpty()) {
+			NFA nfa = new NFA();
+			nfa.addFinalState(nfa.getStartState());
+			return nfa;
+		}
 
-		/* TODO: IMPLEMENT THIS METHOD */
-		/* --------------------------------------------- */
+		int depth = 0;
+		int uIndex = -1;
+		for (int i = 0; i < exp.length(); i++) {
+			char c = exp.charAt(i);
+			if (c == '(') depth++;
+			else if (c == ')') depth--;
+			else if (c == 'U' && depth == 0) { uIndex = i; break; }
+		}
 
-		/* Case 1 - Base Case: exp is empty string, nothing to do */
-
-
-		/* Case 2 - Look for U operator (will never be inside parens so don't need to worry about that) */
-		
-		/*
-		If exp contains "U" operators
-			Split exp into all the segments between the Us (e.g., aaUddUda => [aa,dd,da])
-			
-			Recursively call buildNFA on each individual segment (e.g., aa)
-			
-			Call the union() method on the NFA objects returns to patch them together.
-			
-			return the unioned NFA
-		*/
-
-
+		if (uIndex != -1) {
+			NFA result = null;
+			int start = 0;
+			depth = 0;
+			for (int i = 0; i <= exp.length(); i++) {
+				boolean atEnd = (i == exp.length());
+				char c = atEnd ? 0 : exp.charAt(i);
+				if (!atEnd && c == '(') depth++;
+				else if (!atEnd && c == ')') depth--;
+				else if ((atEnd || c == 'U') && depth == 0) {
+					NFA segment = buildNFA(exp.substring(start, i));
+					if (result == null) result = segment;
+					else result.union(segment);
+					start = i + 1;
+				}
+			}
+			return result;
+		}
 
 		/* Case 3 - First character of exp is 'a' or 'd' */
+		char first = exp.charAt(0);
+		if (first == 'a' || first == 'd') {
+			/* Build a simple single-transition NFA: start --(a/d)--> final */
+			NFA nfa = new NFA();
+			int finalState = nfa.addState();
+			nfa.addFinalState(finalState);
+			nfa.addTransition(nfa.getStartState(), first, finalState);
 
-		/*
-		If first character is 'a' or 'd'
-			Create an NFA object that has start state and single 'a' / 'd'
-			transition to a final state
-
-			If the character after the 'a' or 'd' is the * operator
-				call star() on the nfa you just built
-				concatenate() with the NFA for rest of the expression (after the star)
-			Else if the character after 'a' or 'd' is not the * operator
-				just concatenate() with the NFA for rest of the expression
-
-			Return the NFA that was built
-		*/
-
-		
+			if (exp.length() > 1 && exp.charAt(1) == '*') {
+				/* Apply star, then concatenate with the rest after the '*' */
+				nfa.star();
+				nfa.concatenate(buildNFA(exp.substring(2)));
+			} else {
+				/* Just concatenate with the rest of the expression */
+				nfa.concatenate(buildNFA(exp.substring(1)));
+			}
+			return nfa;
+		}
 
 		/* Case 4 - First character is an open paren */
+		if (first == '(') {
+			/* Find the matching closing paren */
+			int closeIndex = -1;
+			depth = 0;
+			for (int i = 0; i < exp.length(); i++) {
+				if (exp.charAt(i) == '(') depth++;
+				else if (exp.charAt(i) == ')') {
+					depth--;
+					if (depth == 0) { closeIndex = i; break; }
+				}
+			}
+			/* Build NFA for contents inside parens */
+			NFA nfa = buildNFA(exp.substring(1, closeIndex));
 
-		/*
-		If first character is open paren
-			Work your way down the exp to find index of closing paren that matches this one.
+			/* Optional challenge: * may or may not follow the closing paren */
+			if (closeIndex + 1 < exp.length() && exp.charAt(closeIndex + 1) == '*') {
+				nfa.star();
+				nfa.concatenate(buildNFA(exp.substring(closeIndex + 2)));
+			} else {
+				nfa.concatenate(buildNFA(exp.substring(closeIndex + 1)));
+			}
+			return nfa;
+		}
 
-			Call buildNFA() on everything within the parentheses
-
-			Call star() on this NFA (because right paren must have * after it)
-
-			Concatenate with the NFA for the rest of the expression after the *
-		*/
-
-		/* --------------------------------------------- */
-
-		/* Should never happen...but here so code compiles */
+		/* Should never happen */
 		return null;
-
 	}
+
 }

@@ -148,54 +148,67 @@ public class NFA{
 	/*
 	 * Most important method. Given a string, does the NFA accept it?
 	 */
-	public boolean acceptsString(String input){
-		
-		/* Keep track of states and add start state */
+	public boolean acceptsString(String input)
 		HashSet<Integer> currentStates = new HashSet<Integer>();
 		currentStates.add(startState);
 
-		/* --------------------------------- */
-		/* TODO: IMPLEMENT THIS METHOD */
-		/* --------------------------------- */
+		currentStates = epsilonTransition(currentStates);
 
+		for (int i = 0; i < input.length(); i++) {
+			char c = translateInput(input.charAt(i));
+			currentStates = transition(currentStates, c);
+			currentStates = epsilonTransition(currentStates);
+		}
 
-
-
-		/* --------------------------------- */
-
+		for (int state : currentStates) {
+			if (finalStates.contains(state)) return true;
+		}
 		return false;
 	}
 
 
 	/* Applies the * operator to this machine. */
 	public void star(){
-		
-		/* --------------------------------- */
-		/* TODO: IMPLEMENT THIS METHOD */
-		/* --------------------------------- */
+		int newStart = addState();
+		int newFinal = addState();
 
+		addTransition(newStart, 'e', newFinal);
 
+		addTransition(newStart, 'e', startState);
 
+		for (int oldFinal : finalStates) {
+			addTransition(oldFinal, 'e', startState);
+			addTransition(oldFinal, 'e', newFinal);
+		}
 
-		/* --------------------------------- */
-
-
-		
+		setStartState(newStart);
+		clearFinalStates();
+		addFinalState(newFinal);
 	}
 
 	/* Applies the union operator. Changes this machine but not the parameter */
 	public void union(NFA other){
 		if(other == null) return;
 
-		/* --------------------------------- */
-		/* TODO: IMPLEMENT THIS METHOD */
-		/* --------------------------------- */
+		for (int state : other.states) addState(state);
+		for (Map.Entry<QSig, HashSet<Integer>> entry : other.transitions.entrySet()) {
+			for (int dest : entry.getValue()) {
+				addTransition(entry.getKey().q, entry.getKey().sig, dest);
+			}
+		}
 
+		int newStart = addState();
+		int newFinal = addState();
 
+		addTransition(newStart, 'e', this.startState);
+		addTransition(newStart, 'e', other.startState);
 
+		for (int f : this.finalStates) addTransition(f, 'e', newFinal);
+		for (int f : other.finalStates) addTransition(f, 'e', newFinal);
 
-		/* --------------------------------- */
-
+		setStartState(newStart);
+		clearFinalStates();
+		addFinalState(newFinal);
 	}
 
 	/* Apply the concatenation operator. Concatenates other to THIS machine */
@@ -203,15 +216,22 @@ public class NFA{
 	public void concatenate(NFA other){
 		if(other == null) return;
 
-		/* --------------------------------- */
-		/* TODO: IMPLEMENT THIS METHOD */
-		/* --------------------------------- */
+		/* Merge all of other's states and transitions into this machine */
+		for (int state : other.states) addState(state);
+		for (Map.Entry<QSig, HashSet<Integer>> entry : other.transitions.entrySet()) {
+			for (int dest : entry.getValue()) {
+				addTransition(entry.getKey().q, entry.getKey().sig, dest);
+			}
+		}
 
+		/* Connect this machine's final states to other's start state via epsilon */
+		for (int f : this.finalStates) {
+			addTransition(f, 'e', other.startState);
+		}
 
-
-
-		/* --------------------------------- */
-
+		/* This machine's new final states are other's final states */
+		clearFinalStates();
+		for (int f : other.finalStates) addFinalState(f);
 	}
 
 
